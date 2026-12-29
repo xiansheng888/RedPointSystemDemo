@@ -1,0 +1,6 @@
+RedPointSystemDemo
+Copyright (c) 2026 李满堂
+
+Unless otherwise stated in the file or its directory, the original code and documentation authored for this repository are licensed under the MIT + NO CLAUDE License (MITNC-1.0). See the LICENSE file for the full terms.
+
+Third-party components, including code under Assets/3rd/ and files bearing their own copyright or license notices (such as Assets/scripts/common/UIEventListener.cs), remain under their original licenses and copyright notices. They are not relicensed by MITNC-1.0.
