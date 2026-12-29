@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="description" content="红点调度小剧场：用角色扮演的方式，动态演示 Unity 红点系统的注册、触发、队列去重排序、帧间隔轮询与 UI 通知流程。">
+    <title>红点调度小剧场 · RedPointSystem 互动演示</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="page-shell">
+        <header class="hero">
+            <div class="hero-copy">
+                <div class="eyebrow hero-eyebrow"><span class="hero-dot"></span>互动教学 · Unity 红点系统</div>
+                <h1>红点调度<span>小剧场</span></h1>
+                <p class="hero-lede">
+                    一封新邮件，怎样变成界面上的小红点？<br>
+                    跟着四个角色，看懂 <code>SetInvoke</code> → 待更新队列 → 轮询 → UI 回调的完整流程。
+                </p>
+                <div class="hero-pills" aria-label="演示特性">
+                    <span>🎬 播放 / 暂停</span>
+                    <span>⏭ 逐帧观察</span>
+                    <span>🧩 自定义轮询间隔</span>
+                </div>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+                <svg viewBox="0 0 440 300" role="presentation">
+                    <defs>
+                        <radialGradient id="heroGlow" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#ff6b5e" stop-opacity=".35"></stop>
+                            <stop offset="100%" stop-color="#ff6b5e" stop-opacity="0"></stop>
+                        </radialGradient>
+                        <radialGradient id="heroGlowBlue" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#7393ff" stop-opacity=".25"></stop>
+                            <stop offset="100%" stop-color="#7393ff" stop-opacity="0"></stop>
+                        </radialGradient>
+                    </defs>
+                    <circle cx="220" cy="145" r="150" fill="url(#heroGlow)"></circle>
+                    <circle cx="120" cy="210" r="90" fill="url(#heroGlowBlue)"></circle>
+                    <g class="hero-lines" fill="none" stroke="rgba(255,255,255,.24)" stroke-width="2" stroke-linecap="round">
+                        <path d="M220 52 L124 132"></path>
+                        <path d="M220 52 L220 132"></path>
+                        <path d="M220 52 L330 132"></path>
+                        <path d="M124 132 L70 218"></path>
+                        <path d="M124 132 L124 218"></path>
+                        <path d="M124 132 L178 218"></path>
+                    </g>
+                    <g class="hero-nodes" text-anchor="middle" font-weight="700" fill="#ffffff">
+                        <g class="hero-node hero-node-main">
+                            <circle cx="220" cy="48" r="28" fill="#1e2942" stroke="#ff8a7a" stroke-width="2"></circle>
+                            <text x="220" y="52" font-size="11">Main</text>
+                            <circle class="hero-badge" cx="242" cy="29" r="10.5" fill="#e5484d"></circle>
+                            <text x="242" y="33" font-size="10" fill="#fff">4</text>
+                        </g>
+                        <g class="hero-node">
+                            <circle cx="124" cy="132" r="25" fill="#1e2942" stroke="rgba(255,255,255,.34)" stroke-width="2"></circle>
+                            <text x="124" y="136" font-size="10.5">Mail</text>
+                            <circle cx="143" cy="113" r="10.5" fill="#e5484d"></circle>
+                            <text x="143" y="117" font-size="10" fill="#fff">3</text>
+                        </g>
+                        <g class="hero-node">
+                            <circle cx="220" cy="132" r="25" fill="#1e2942" stroke="rgba(255,255,255,.34)" stroke-width="2"></circle>
+                            <text x="220" y="136" font-size="10.5">Task</text>
+                            <circle cx="239" cy="113" r="10.5" fill="#e5484d"></circle>
+                            <text x="239" y="117" font-size="10" fill="#fff">1</text>
+                        </g>
+                        <g class="hero-node">
+                            <circle cx="330" cy="132" r="25" fill="#1e2942" stroke="rgba(255,255,255,.34)" stroke-width="2"></circle>
+                            <text x="330" y="136" font-size="10.5">Guild</text>
+                        </g>
+                        <g class="hero-node">
+                            <circle cx="70" cy="218" r="21" fill="#1e2942" stroke="rgba(255,255,255,.28)" stroke-width="2"></circle>
+                            <text x="70" y="222" font-size="9">System</text>
+                            <circle cx="86" cy="202" r="10" fill="#e5484d"></circle>
+                            <text x="86" y="206" font-size="9.5" fill="#fff">2</text>
+                        </g>
+                        <g class="hero-node">
+                            <circle cx="124" cy="218" r="21" fill="#1e2942" stroke="rgba(255,255,255,.28)" stroke-width="2"></circle>
+                            <text x="124" y="222" font-size="9">Team</text>
+                            <circle cx="140" cy="202" r="10" fill="#e5484d"></circle>
+                            <text x="140" y="206" font-size="9.5" fill="#fff">1</text>
+                        </g>
+                        <g class="hero-node">
+                            <circle cx="178" cy="218" r="21" fill="#1e2942" stroke="rgba(255,255,255,.28)" stroke-width="2"></circle>
+                            <text x="178" y="222" font-size="8.5">Alliance</text>
+                        </g>
+                    </g>
+                </svg>
+            </div>
+        </header>
+
+        <section class="control-deck" aria-label="演示控制">
+            <div class="control-group">
+                <button id="playPauseBtn" class="btn btn-primary" type="button" aria-pressed="false">
+                    <span id="playIcon" aria-hidden="true">▶</span><span id="playLabel">播放</span>
+                </button>
+                <button id="stepBtn" class="btn" type="button" title="暂停并前进一帧">⏭ 下一帧</button>
+                <button id="resetBtn" class="btn btn-ghost" type="button" title="清空数据与队列，回到初始状态">↺ 清空重置</button>
+            </div>
+            <div class="control-group interval-control">
+                <label class="control-label" for="intervalRange">轮询间隔</label>
+                <input id="intervalRange" type="range" min="1" max="6" step="1" value="1" aria-describedby="intervalValue">
+                <output id="intervalValue" for="intervalRange">每 1 帧</output>
+            </div>
+            <div class="control-group">
+                <span class="control-label">播放节奏</span>
+                <div class="segmented" id="speedOptions" role="group" aria-label="播放速度">
+                    <button type="button" data-speed="1200">慢</button>
+                    <button type="button" data-speed="800" class="is-active">正常</button>
+                    <button type="button" data-speed="400">快</button>
+                </div>
+            </div>
+            <div class="run-status" id="runStatus" aria-live="polite">
+                <span class="status-dot" aria-hidden="true"></span><span id="runStatusText">已暂停</span>
+            </div>
+        </section>
+
+        <section id="rolesStrip" class="roles-strip" aria-label="四个角色"></section>
+
+        <main>
+            <section class="stage-grid">
+                <aside class="panel data-panel" aria-labelledby="dataTitle">
+                    <header class="panel-head">
+                        <div class="panel-icon" aria-hidden="true">📣</div>
+                        <div>
+                            <h2 id="dataTitle">数据层 · 派单员</h2>
+                            <p>业务只报告：哪个叶子变了、变了多少。</p>
+                        </div>
+                    </header>
+                    <div class="quote-bubble">
+                        “我不认识 UI，也不负责算父节点。我只调用 <code>SetInvoke</code>。”
+                    </div>
+                    <div id="leafRows" class="leaf-rows"></div>
+
+                    <div class="scenarios">
+                        <h3>🎬 一键看效果</h3>
+                        <p>清空当前数据，换一个重点再演一遍。</p>
+                        <div id="scenarioButtons" class="scenario-grid">
+                            <button class="scenario-btn" type="button" data-scenario="merge">
+                                <strong>🔁 同一叶连续 +1</strong>
+                                <small>看增量合并</small>
+                            </button>
+                            <button class="scenario-btn" type="button" data-scenario="dedup">
+                                <strong>👯 两种邮件同时到</strong>
+                                <small>看父节点去重</small>
+                            </button>
+                            <button class="scenario-btn" type="button" data-scenario="zero">
+                                <strong>🪞 +1 后马上 −1</strong>
+                                <small>看父节点保持安静</small>
+                            </button>
+                            <button class="scenario-btn" type="button" data-scenario="slow">
+                                <strong>🐢 每 3 帧轮询一次</strong>
+                                <small>看逐帧节奏</small>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+
+                <section class="center-stack" aria-label="调度中心和红点树">
+                    <div class="panel queue-panel" aria-labelledby="queueTitle">
+                        <header class="panel-head">
+                            <div class="panel-icon dispatch-icon" aria-hidden="true">🎛️</div>
+                            <div>
+                                <h2 id="queueTitle">红点系统 · 调度中心</h2>
+                                <p>先整理清单，再按自己的节奏逐节点处理。</p>
+                            </div>
+                        </header>
+                        <div class="clock-row" id="clockRow"></div>
+                        <div class="queue-head">
+                            <span>待更新队列</span>
+                            <span class="queue-hint">depth 大的在前 · 一次轮询只处理一个</span>
+                        </div>
+                        <div id="queueList" class="queue-list" aria-live="polite"></div>
+                        <div class="queue-legend">
+                            <span><i class="legend-dot leaf" aria-hidden="true"></i>叶节点：应用累计增量</span>
+                            <span><i class="legend-dot parent" aria-hidden="true"></i>父节点：汇总子节点</span>
+                        </div>
+                    </div>
+
+                    <div class="panel tree-panel" aria-labelledby="treeTitle">
+                        <header class="panel-head">
+                            <div class="panel-icon tree-icon" aria-hidden="true">🌳</div>
+                            <div>
+                                <h2 id="treeTitle">红点树 · 记账员</h2>
+                                <p>每个节点记着自己的数值和 depth。</p>
+                            </div>
+                        </header>
+                        <div id="treeList" class="tree-list"></div>
+                        <div class="tree-foot">
+                            <span>注册时写入 <code>depth</code>：根 = 0，子 = 父 + 1</span>
+                            <span>树上显示的是数据层的真实 <code>pointNum</code></span>
+                        </div>
+                    </div>
+                </section>
+
+                <aside class="panel ui-panel" aria-labelledby="uiTitle">
+                    <header class="panel-head">
+                        <div class="panel-icon ui-icon" aria-hidden="true">🖥️</div>
+                        <div>
+                            <h2 id="uiTitle">UI 层 · 展示员</h2>
+                            <p>收到节点通知，只做一件事：刷新角标。</p>
+                        </div>
+                    </header>
+                    <div id="uiScreens" class="ui-screens"></div>
+                    <div class="ui-note">
+                        <p><strong>角标的数字是谁？</strong>UI 回调里读取 <code>node.pointNum</code>。父节点还没轮到处理时，父级角标会暂时保持旧值。</p>
+                        <p class="footnote">演示给主界面的任务、联盟按钮也绑定了回调，方便观察；原工程 <code>MainView</code> 目前只订阅了 <code>Main.Mail</code>。</p>
+                    </div>
+                </aside>
+            </section>
+
+            <section class="panel storyboard" aria-labelledby="storyTitle">
+                <div class="narration" id="narrationBox" aria-live="polite"></div>
+                <div class="log-column">
+                    <div class="log-head">
+                        <h2 id="storyTitle">幕后记录</h2>
+                        <span>最新事件在下方</span>
+                    </div>
+                    <ol id="eventLog" class="event-log" aria-label="事件记录"></ol>
+                </div>
+            </section>
+
+            <section class="lesson" aria-labelledby="lessonTitle">
+                <div class="section-heading">
+                    <span class="eyebrow">为什么这样写？</span>
+                    <h2 id="lessonTitle">四步看懂调度流程</h2>
+                    <p>把角色台词换成代码，就是 <code>RedPointSystem</code> 的核心思路。</p>
+                </div>
+                <div class="lesson-grid">
+                    <article class="lesson-card" data-step="1">
+                        <div class="role-line">🧱 第一步 · 注册</div>
+                        <h3>先搭树，再挂监听</h3>
+                        <p>启动时创建红点树并写入 <code>depth</code>；UI 用回调向关心的节点“报名”。之后数据层不需要知道 UI 在哪里。</p>
+                        <pre><code>InitRedPointTreeNode();   // 建树 + 写 depth
+SetRedPointNodeCallBack(
+  "Main.Mail", 刷新邮件角标
+);</code></pre>
+                    </article>
+                    <article class="lesson-card" data-step="2">
+                        <div class="role-line">📣 第二步 · 触发</div>
+                        <h3>数据只报告增量</h3>
+                        <p>收到或阅读邮件时，业务只调用 <code>SetInvoke(路径, 增量)</code>。同一个叶子在出队前的多次触发先合并成累计增量。</p>
+                        <pre><code>SetInvoke("Main.Mail.System", +1);
+SetInvoke("Main.Mail.System", +1);
+// 队列里只有一个 System，Δ = +2</code></pre>
+                    </article>
+                    <article class="lesson-card" data-step="3">
+                        <div class="role-line">🧹 第三步 · 排队</div>
+                        <h3>叶子和祖先一起排队</h3>
+                        <p>用 <code>HashSet</code> 去重：同一个父节点只排一次。队列按 <code>depth</code> 从大到小排序，所以子节点永远排在父节点前面。</p>
+                        <pre><code>System(depth 2) → Team(depth 2)
+→ Mail(depth 1) → Main(depth 0)
+// 相同 depth 保持入队先后</code></pre>
+                    </article>
+                    <article class="lesson-card" data-step="4">
+                        <div class="role-line">⏱️ 第四步 · 处理</div>
+                        <h3>每 N 帧，只处理一个</h3>
+                        <p>每次轮询只取队首：叶节点应用增量并通知；父节点重新求和，只有数值真的变化才通知。处理完立即出队。</p>
+                        <pre><code>UpdateIntervalFrames = 1; // 每帧一次
+每 N 帧轮询:
+取队首 → 更新 → 通知 → 出队</code></pre>
+                    </article>
+                </div>
+
+                <div class="why-box">
+                    <div>
+                        <span class="eyebrow">调度员小抄</span>
+                        <h3>为什么不直接从叶子一路递归到 Main？</h3>
+                    </div>
+                    <ul class="why-list">
+                        <li>
+                            <span class="why-num">01</span>
+                            <div><strong>去重，少算也少通知。</strong>两个子节点共用一个父节点时，父节点只入队一次，不会每来一个子节点就把它重算、通知一遍。</div>
+                        </li>
+                        <li>
+                            <span class="why-num">02</span>
+                            <div><strong>按 depth 排序，保证算得对。</strong>更深的子节点全部先更新，父节点最后汇总到的才是最终值，而不是“算了一半”的中间结果。</div>
+                        </li>
+                        <li>
+                            <span class="why-num">03</span>
+                            <div><strong>分摊到每一次轮询。</strong>每次只推进一步，UI 不会被一串回调同时刷屏；把间隔改成 N 帧，就能用更低频率完成同样正确的结果。</div>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+
+        <footer class="page-footer">
+            <p>对应源码：<code>Assets/scripts/redPointSystem/RedPointSystem.cs</code> · <code>RedPointNode.cs</code>。这是一个前端互动演示，不依赖 Unity 运行时。</p>
+            <p>说明：演示中的 <code>Main.Alliacne</code> 保留了原工程常量拼写。</p>
+        </footer>
+    </div>
+
+    <noscript>
+        <div class="noscript-tip">这个互动演示需要启用 JavaScript 才能运行。</div>
+    </noscript>
+</body>
+</html>
