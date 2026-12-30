@@ -7,7 +7,7 @@
 ![UI](https://img.shields.io/badge/UI-uGUI-2196F3)
 ![License](https://img.shields.io/badge/License-MITNC--1.0-orange)
 
-[快速体验](#快速体验) · [核心亮点](#核心亮点) · [架构设计](#架构设计) · [快速接入](#快速接入) · [使用指南](红点系统使用指南.md)
+[在线交互演示](https://xiansheng888.github.io/RedPointSystemDemo/redpoint-playground/) · [快速体验](#快速体验) · [核心亮点](#核心亮点) · [架构设计](#架构设计) · [快速接入](#快速接入) · [使用指南](红点系统使用指南.md)
 
 ## 项目介绍
 
@@ -76,16 +76,18 @@ Main
 
 ### 方式一：浏览器交互演示（无需 Unity）
 
-⭐ 推荐先体验 **[红点调度小剧场](docs/redpoint-playground/index.html)**。
+⭐ **[立即在线体验红点调度小剧场](https://xiansheng888.github.io/RedPointSystemDemo/redpoint-playground/)**（GitHub Pages）
 
-将仓库下载或克隆到本地，用浏览器打开 `docs/redpoint-playground/index.html`（保留同目录的 CSS 和 JS 文件）。可以暂停、单步推进帧、调节轮询间隔，并观察以下四个内置场景：
+无需下载仓库或安装 Unity，直接在浏览器中体验。亦可查看 [演示源码](docs/redpoint-playground/)。
+
+在线页面可以暂停、单步推进帧、调节轮询间隔，并观察以下四个内置场景：
 
 1. 同一叶节点连续增加：增量合并。
 2. 两类邮件同时到达：共享父节点去重。
 3. 增加后立即减少：净增量为零时的处理。
 4. 调慢轮询：分帧更新与显示延迟的关系。
 
-> GitHub 上的链接用于查看演示文件源码；浏览器交互需要打开本地 HTML 文件。
+> 也支持离线体验：将仓库下载或克隆到本地，用浏览器打开 `docs/redpoint-playground/index.html`，保留同目录的 CSS 和 JS 文件。
 
 ### 方式二：Unity Demo
 
